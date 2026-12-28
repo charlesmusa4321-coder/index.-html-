@@ -37,10 +37,11 @@ nav button.active { background: #333; color: #fff; }
 .sign { display: flex; justify-content: space-between; margin-top: 50px; }
 .sign div { border-top: 1px solid #000; padding-top: 4px; width: 40%; text-align: center; }
 .dev { text-align: center; font-size: 12px; color: #555; margin: 24px 0 0; }
+.who { margin-left: auto; text-align: right; font-size: 13px; }
+.screen { max-width: 520px; margin: 20px auto; }
 @media print {
-  header.brand, nav, .noprint { display: none !important; }
-  .tab:not(#tab-track) { display: none !important; }
-  #tab-track { display: block !important; }
+  header.brand, nav, .noprint, .screen { display: none !important; }
+  .tab:not(.active) { display: none !important; }
 }
 </style>
 </head>
@@ -51,8 +52,62 @@ nav button.active { background: #333; color: #fff; }
     <h1>Student Clearance</h1>
     <div class="uni">Federal University of Applied Sciences, Kachia (FUASK)</div>
   </div>
+  <div class="who noprint" id="who"></div>
 </header>
 
+<!-- FIRST-TIME SETUP -->
+<div id="setup" class="screen" style="display:none">
+  <h2>🔐 First-time setup</h2>
+  <p>Create the administrator password. The administrator sets the passwords for every office.</p>
+  <input id="setupPass" type="password" placeholder="Administrator password (6+ characters)">
+  <input id="setupPass2" type="password" placeholder="Repeat password">
+  <br><button onclick="createAdmin()">Create administrator account</button>
+</div>
+
+<!-- LOGIN -->
+<div id="login" class="screen" style="display:none">
+  <h2>🔐 Login</h2>
+  <label>Login as
+    <select id="loginRole" onchange="toggleLoginFields()"></select>
+  </label>
+  <div id="loginMatricBox"><input id="loginMatric" placeholder="Matric number"></div>
+  <input id="loginPass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()">
+  <br><button onclick="doLogin()">Login</button>
+  <hr>
+  <p>New student? Start your clearance from home.</p>
+  <button onclick="showRegister()">Register as a new student</button>
+</div>
+
+<!-- STUDENT SELF-REGISTRATION -->
+<div id="register" class="screen" style="display:none">
+  <h2>🧑‍🎓 Student registration</h2>
+  <fieldset>
+    <legend>Your details</legend>
+    <input id="rName" placeholder="Full name">
+    <input id="rMatric" placeholder="Matric number">
+    <input id="rDept" placeholder="Department">
+    <input id="rFaculty" placeholder="Faculty">
+    <select id="rLevel">
+      <option value="">Level</option>
+      <option>100</option><option>200</option><option>300</option>
+      <option>400</option><option>500</option><option>600</option>
+    </select>
+    <input id="rSession" placeholder="Session (e.g. 2025/2026)">
+    <select id="rIsNew"><option value="">New student?</option><option>Yes</option><option>No</option></select>
+    <select id="rHostel"><option value="">Staying in hostel?</option><option>Yes</option><option>No</option></select>
+    <input id="rPhone" type="tel" placeholder="Phone number">
+    <input id="rEmail" type="email" placeholder="Email">
+  </fieldset>
+  <fieldset>
+    <legend>Choose a password</legend>
+    <input id="rPass" type="password" placeholder="Password (6+ characters)">
+    <input id="rPass2" type="password" placeholder="Repeat password">
+  </fieldset>
+  <button onclick="selfRegister()">Create my account</button>
+  <button onclick="showScreen('login')">Back to login</button>
+</div>
+
+<div id="app" style="display:none">
 <nav id="tabs"></nav>
 
 <!-- STUDENT -->
@@ -70,8 +125,17 @@ nav button.active { background: #333; color: #fff; }
       <option>400</option><option>500</option><option>600</option>
     </select>
     <input id="session" placeholder="Session (e.g. 2025/2026)">
+    <select id="isNew">
+      <option value="">New student?</option>
+      <option>Yes</option><option>No</option>
+    </select>
+    <select id="hostel">
+      <option value="">Staying in hostel?</option>
+      <option>Yes</option><option>No</option>
+    </select>
     <input id="phone" type="tel" placeholder="Phone number">
     <input id="email" type="email" placeholder="Email">
+    <input id="stPass" type="password" placeholder="Student password (optional)">
   </fieldset>
   <button onclick="saveStudent()" id="saveBtn">Register student</button>
   <button onclick="clearForm()" id="cancelBtn" style="display:none">Cancel edit</button>
@@ -88,19 +152,44 @@ nav button.active { background: #333; color: #fff; }
 <div id="tab-pay" class="tab">
   <h2 id="payTitle">💰 Payment (first step)</h2>
   <select id="payPick" onchange="loadPay()"></select>
+  <h3>⏳ Student payments awaiting verification</h3>
+  <table>
+    <thead><tr><th>Student</th><th>Matric no.</th><th>Fee</th><th>Amount</th><th>Receipt no.</th><th>Date</th><th>Actions</th></tr></thead>
+    <tbody id="payQueue"></tbody>
+  </table>
   <div class="box" id="payInfo">Choose a student.</div>
   <fieldset>
-    <legend>🧾 Clearance payment</legend>
-    <label>Amount due <input id="payDue" type="number" min="0" step="0.01"></label>
+    <legend>🧾 Add a payment</legend>
+    <label>Fee
+      <select id="payType" onchange="updateFeeInfo()">
+        <option value="">-- choose fee --</option>
+        <option value="acceptance">🆕 Acceptance fee (new students)</option>
+        <option value="hostel">🏠 Hostel fee</option>
+        <option value="school">🎓 School fees</option>
+      </select>
+    </label>
+    <label id="payLevelBox" style="display:none">Level
+      <select id="payLevel" onchange="updateFeeInfo()">
+        <option value="100">100 level</option><option value="200">200 level</option>
+        <option value="300">300 level</option><option value="400">400 level</option>
+        <option value="500">500 level</option><option value="600">600 level</option>
+      </select>
+    </label>
+    <div class="box" id="payFeeInfo"></div>
     <label>Amount paid <input id="payPaid" type="number" min="0" step="0.01"></label>
     <input id="payReceipt" placeholder="Receipt / RRR number">
     <label>Payment date <input id="payDate" type="date"></label>
     <input id="payOfficer" placeholder="Bursary officer name">
   </fieldset>
-  <button onclick="savePay()">Save payment</button>
-  <h3>Payments</h3>
+  <button onclick="addPayment()">Add payment</button>
+  <h3>Payments by this student</h3>
   <table>
-    <thead><tr><th>Name</th><th>Matric no.</th><th>Due</th><th>Paid</th><th>Balance</th><th>Receipt no.</th><th>Status</th></tr></thead>
+    <thead><tr><th>Date</th><th>Fee</th><th>Amount</th><th>Receipt no.</th><th>Status</th><th>Officer</th><th>Actions</th></tr></thead>
+    <tbody id="payHist"></tbody>
+  </table>
+  <h3>All students</h3>
+  <table>
+    <thead><tr><th>Name</th><th>Matric no.</th><th>Fees due</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
     <tbody id="payList"></tbody>
   </table>
 </div>
@@ -132,6 +221,47 @@ nav button.active { background: #333; color: #fff; }
   <div id="cert"></div>
 </div>
 
+<!-- STUDENT PORTAL -->
+<div id="tab-me" class="tab">
+  <h2 class="noprint">🧑‍🎓 My clearance</h2>
+  <div class="box noprint" id="meInfo"></div>
+  <div class="noprint">
+    <h3>🧾 My fees</h3>
+    <div id="meFees"></div>
+    <fieldset>
+      <legend>💳 Submit a payment I have made</legend>
+      <label>Fee
+        <select id="mePayType" onchange="updateMeFeeInfo()">
+          <option value="">-- choose fee --</option>
+          <option value="acceptance">🆕 Acceptance fee (new students)</option>
+          <option value="hostel">🏠 Hostel fee</option>
+          <option value="school">🎓 School fees</option>
+        </select>
+      </label>
+      <label id="meLevelBox" style="display:none">Level
+        <select id="mePayLevel" onchange="updateMeFeeInfo()">
+          <option value="100">100 level</option><option value="200">200 level</option>
+          <option value="300">300 level</option><option value="400">400 level</option>
+          <option value="500">500 level</option><option value="600">600 level</option>
+        </select>
+      </label>
+      <div class="box" id="meFeeInfo"></div>
+      <label>Amount paid <input id="mePaid" type="number" min="0" step="0.01"></label>
+      <input id="meReceipt" placeholder="Receipt / RRR number">
+      <label>Payment date <input id="meDate" type="date"></label>
+    </fieldset>
+    <button onclick="submitPayment()">Submit payment for verification</button>
+    <h3>My payments</h3>
+    <table>
+      <thead><tr><th>Date</th><th>Fee</th><th>Amount</th><th>Receipt no.</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="mePayHist"></tbody>
+    </table>
+    <h3>📍 My clearance progress</h3>
+    <div id="meTrack"></div>
+  </div>
+  <div id="meCert"></div>
+</div>
+
 <!-- ADMINISTRATOR -->
 <div id="tab-admin" class="tab">
   <h2>⚙️ Administrator section</h2>
@@ -148,9 +278,29 @@ nav button.active { background: #333; color: #fff; }
     <tbody id="stageList"></tbody>
   </table>
 
-  <h3>🏷️ Settings</h3>
-  <label>Default clearance fee <input id="defFee" type="number" min="0" step="0.01"></label>
-  <button onclick="saveSettings()">Save</button>
+  <h3>🏷️ Fee schedule</h3>
+  <label>🆕 Acceptance fee (new students) <input id="feeAcceptance" type="number" min="0" step="0.01"></label>
+  <label>🏠 Hostel fee <input id="feeHostel" type="number" min="0" step="0.01"></label>
+  <div>🎓 School fees by level:</div>
+  <label>100 level <input id="feeL100" type="number" min="0" step="0.01"></label>
+  <label>200 level <input id="feeL200" type="number" min="0" step="0.01"></label>
+  <label>300 level <input id="feeL300" type="number" min="0" step="0.01"></label>
+  <label>400 level <input id="feeL400" type="number" min="0" step="0.01"></label>
+  <label>500 level <input id="feeL500" type="number" min="0" step="0.01"></label>
+  <label>600 level <input id="feeL600" type="number" min="0" step="0.01"></label>
+  <br><button onclick="saveFees()">Save fees</button>
+
+  <h3>🔐 Passwords</h3>
+  <div>Administrator password:</div>
+  <input id="adminNew" type="password" placeholder="New password">
+  <input id="adminNew2" type="password" placeholder="Repeat">
+  <button onclick="changeAdminPassword()">Change</button>
+  <div>Office passwords (each office logs in to its own section only):</div>
+  <table>
+    <thead><tr><th>Office</th><th>Password</th><th>Set or reset</th></tr></thead>
+    <tbody id="secPwList"></tbody>
+  </table>
+  <p>Students register themselves on the login page, or you can set their password with the Password button in the Students list.</p>
 
   <h3>💾 Data</h3>
   <button onclick="exportData()">Download backup</button>
@@ -158,12 +308,18 @@ nav button.active { background: #333; color: #fff; }
   <button onclick="clearAll()">Delete all data</button>
 </div>
 
+</div>
+
 <script>
 const CURRENCY = "₦";
 const DEVELOPER = "Charles Divine Musa";
-const FIELDS = ["name", "matric", "dept", "faculty", "level", "session", "phone", "email"];
+const FIELDS = ["name", "matric", "dept", "faculty", "level", "session", "isNew", "hostel", "phone", "email"];
+const LEVELS = ["100", "200", "300", "400", "500", "600"];
+const FEE_ICONS = { acceptance: "🆕", hostel: "🏠", school: "🎓" };
+const FEE_NAMES = { acceptance: "Acceptance fee", hostel: "Hostel fee", school: "School fees" };
 const DEFAULT_STAGES = [
   { id: "payment", name: "Payment", office: "Bursary", icon: "💰", payment: true },
+  { id: "accountant", name: "Accountant", office: "School Accountant", icon: "🧮" },
   { id: "dept", name: "Department", office: "Head of Department", icon: "🏫" },
   { id: "faculty", name: "Faculty", office: "Dean of Faculty", icon: "🏢" },
   { id: "library", name: "Library", office: "University Librarian", icon: "📚" },
@@ -174,6 +330,61 @@ const DEFAULT_STAGES = [
 
 let students = [], stages = [], settings = { fee: 0, counter: 0 }, editing = null;
 let currentTab = "reg", currentStage = "";
+let session = null, fails = 0, lockUntil = 0;
+
+/* ---------- Passwords (SHA-256 hashes, never the plain password) ---------- */
+function sha256(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  const mathPow = Math.pow, maxWord = mathPow(2, 32);
+  let i, j, result = "";
+  const words = [], asciiBitLength = ascii.length * 8;
+  let hash = sha256.h = sha256.h || [];
+  const k = sha256.k = sha256.k || [];
+  let primeCounter = k.length;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += "\x80";
+  while (ascii.length % 64 - 56) ascii += "\x00";
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const a = hash[0], e = hash[4];
+      const temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] +
+        (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] +
+          (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+      const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(temp1 + temp2) | 0].concat(hash);
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : "") + b.toString(16);
+    }
+  }
+  return result;
+}
+
+function hashPw(salt, password) {
+  return sha256(unescape(encodeURIComponent("clearance|" + salt + "|" + password)));
+}
 
 function iconOf(st) {
   if (st.icon) return st.icon;
@@ -181,20 +392,56 @@ function iconOf(st) {
   return d ? d.icon : "📌";
 }
 
+function allowedTabs() {
+  if (!session) return [];
+  if (session.role === "student") return ["me"];
+  if (session.role === "staff") {
+    const st = stages.find(x => x.id === session.id);
+    return st ? [st.payment ? "pay" : "stage:" + st.id] : [];
+  }
+  const t = ["reg"];
+  stages.forEach(st => t.push(st.payment ? "pay" : "stage:" + st.id));
+  t.push("track", "admin");
+  return t;
+}
+
+function tabLabel(t) {
+  if (t === "reg") return "🧑‍🎓 Students";
+  if (t === "me") return "🧑‍🎓 My clearance";
+  if (t === "track") return "📍 Tracker";
+  if (t === "admin") return "⚙️ Administrator";
+  const st = t === "pay" ? payStage() : stages.find(x => "stage:" + x.id === t);
+  return st ? iconOf(st) + " " + st.name : t;
+}
+
 function renderNav() {
-  const tabs = [{ t: "reg", label: "🧑‍🎓 Student" }];
-  stages.forEach(st => tabs.push({ t: st.payment ? "pay" : "stage:" + st.id, label: iconOf(st) + " " + st.name }));
-  tabs.push({ t: "track", label: "📍 Tracker" }, { t: "admin", label: "⚙️ Administrator" });
-  if (!tabs.some(x => x.t === currentTab)) currentTab = "reg";
-  $("tabs").innerHTML = tabs.map(x => '<button data-tab="' + esc(x.t) + '" class="' + (x.t === currentTab ? "active" : "") +
-    '" onclick="showTab(this.dataset.tab)">' + esc(x.label) + "</button>").join("");
+  const tabs = allowedTabs();
+  if (tabs.length && tabs.indexOf(currentTab) < 0) currentTab = tabs[0];
+  $("tabs").innerHTML = tabs.map(t => '<button data-tab="' + esc(t) + '" class="' + (t === currentTab ? "active" : "") +
+    '" onclick="showTab(this.dataset.tab)">' + esc(tabLabel(t)) + "</button>").join("");
   const ps = payStage();
   $("payTitle").textContent = iconOf(ps) + " " + ps.name + " (first step)";
 }
 
+function ensureFees() {
+  const f = settings.fees = settings.fees || {};
+  f.acceptance = f.acceptance || 0;
+  f.hostel = f.hostel || 0;
+  f.school = f.school || {};
+  LEVELS.forEach(l => { f.school[l] = f.school[l] || 0; });
+}
+
+function ensureAuth() {
+  const a = settings.auth = settings.auth || {};
+  a.admin = a.admin || "";
+  a.sections = a.sections || {};
+}
+
 function defaults() {
   stages = DEFAULT_STAGES.map(s => Object.assign({}, s));
-  settings = { fee: 0, counter: 0 };
+  settings = { counter: 0 };
+  ensureFees();
+  ensureAuth();
 }
 
 function fixStages() {
@@ -212,8 +459,10 @@ function load() {
     const se = JSON.parse(localStorage.getItem("cl_settings"));
     if (se && typeof se === "object") settings = Object.assign(settings, se);
   } catch (e) { students = []; }
+  ensureFees();
+  ensureAuth();
   fixStages();
-  students.forEach(s => { if (!s.id) s.id = newId(); if (!s.cl) s.cl = {}; });
+  students.forEach(s => { if (!s.id) s.id = newId(); if (!s.cl) s.cl = {}; if (!s.payments) s.payments = []; });
 }
 
 function save() {
@@ -242,6 +491,7 @@ function picked(selId) {
 }
 
 function showTab(t) {
+  if (allowedTabs().indexOf(t) < 0) return;
   currentTab = t;
   let panel = t;
   if (t.indexOf("stage:") === 0) { currentStage = t.slice(6); panel = "office"; }
@@ -294,10 +544,16 @@ function saveStudent() {
   if (!v.name || !v.matric) { alert("Enter at least the name and matric number."); return; }
   const dup = students.find(s => s.matric.toLowerCase() === v.matric.toLowerCase() && s.id !== editing);
   if (dup) { alert("A student with this matric number is already registered."); return; }
+  const pw = $("stPass").value;
+  if (pw && pw.length < 6) { alert("The password must be at least 6 characters."); return; }
   if (editing) {
-    Object.assign(byId(editing), v);
+    const s = byId(editing);
+    Object.assign(s, v);
+    if (pw) s.pw = hashPw("student:" + s.matric.toLowerCase(), pw);
+    refreshPay(s);
   } else {
-    v.id = newId(); v.date = today(); v.cl = {};
+    v.id = newId(); v.date = today(); v.cl = {}; v.payments = [];
+    if (pw) v.pw = hashPw("student:" + v.matric.toLowerCase(), pw);
     students.unshift(v);
   }
   clearForm();
@@ -306,6 +562,7 @@ function saveStudent() {
 
 function clearForm() {
   FIELDS.forEach(f => $(f).value = "");
+  $("stPass").value = "";
   editing = null;
   $("formTitle").textContent = "🧑‍🎓 Register student";
   $("saveBtn").textContent = "Register student";
@@ -331,42 +588,159 @@ function removeStudent(id) {
   }
 }
 
+function setStudentPassword(id) {
+  const s = byId(id);
+  const pw = prompt("New password for " + s.name + " (6+ characters):");
+  if (pw === null) return;
+  if (pw.length < 6) { alert("The password must be at least 6 characters."); return; }
+  s.pw = hashPw("student:" + s.matric.toLowerCase(), pw);
+  save();
+  alert("Password saved.");
+}
+
 function trackStudent(id) {
   showTab("track");
   $("trPick").value = id;
   loadTrack();
 }
 
-/* ---------- Payment ---------- */
+/* ---------- Payment (acceptance, hostel and school fees) ---------- */
+function feeDue(key, level) {
+  const f = settings.fees;
+  return key === "school" ? (f.school[level] || 0) : (f[key] || 0);
+}
+
+function feeLabel(key, level) {
+  return FEE_ICONS[key] + " " + FEE_NAMES[key] + (key === "school" && level ? " (" + level + " level)" : "");
+}
+
+function paysOf(s, key, level, status) {
+  return (s.payments || []).filter(p => (p.status || "Verified") === status && p.type === key &&
+    (key !== "school" || p.level === level)).reduce((a, p) => a + p.amount, 0);
+}
+function paidOf(s, key, level) { return paysOf(s, key, level, "Verified"); }
+
+function requiredFees(s) {
+  const list = [];
+  if (s.isNew === "Yes") list.push({ key: "acceptance", level: "" });
+  list.push({ key: "school", level: s.level || "" });
+  if (s.hostel === "Yes") list.push({ key: "hostel", level: "" });
+  return list.map(r => {
+    const due = r.key === "school" && !r.level ? 0 : feeDue(r.key, r.level);
+    const paid = paidOf(s, r.key, r.level);
+    return { key: r.key, level: r.level, due, paid, awaiting: paysOf(s, r.key, r.level, "Awaiting"),
+             balance: Math.max(0, due - paid), ok: due > 0 && paid >= due };
+  });
+}
+
+function refreshPay(s) {
+  const ps = payStage();
+  if (!ps || !s.payments || !s.payments.length) return;
+  const req = requiredFees(s);
+  const ok = req.length > 0 && req.every(r => r.ok);
+  const last = s.payments[s.payments.length - 1];
+  setStage(s, ps.id, {
+    status: ok ? "Cleared" : "Pending",
+    officer: last.officer || "",
+    remarks: ok ? "All required fees paid" : "Fees outstanding"
+  });
+}
+
 function loadPay() {
   const s = byId($("payPick").value);
-  const ps = payStage();
-  const r = s && ps ? rec(s, ps.id) : {};
-  $("payDue").value = s ? (r.due != null ? r.due : settings.fee || "") : "";
-  $("payPaid").value = r.paid || "";
-  $("payReceipt").value = r.receipt || "";
-  $("payDate").value = r.payDate || "";
-  $("payOfficer").value = r.officer || "";
+  $("payType").value = "";
+  $("payLevel").value = s && s.level ? s.level : "100";
+  $("payPaid").value = ""; $("payReceipt").value = ""; $("payDate").value = ""; $("payOfficer").value = "";
   infoPay();
 }
 
-function infoPay() {
-  const s = byId($("payPick").value);
-  $("payInfo").innerHTML = s ? studentLine(s) + "<br>Payment status: <b>" + esc(stat(s, payStage().id)) + "</b>" : "Choose a student.";
+function updateFeeInfo() {
+  const s = byId($("payPick").value), key = $("payType").value;
+  $("payLevelBox").style.display = key === "school" ? "inline-block" : "none";
+  if (!s || !key) { $("payFeeInfo").innerHTML = "Choose a student and a fee."; return; }
+  const level = key === "school" ? $("payLevel").value : "";
+  const due = feeDue(key, level), paid = paidOf(s, key, level);
+  $("payFeeInfo").innerHTML = feeLabel(key, level) + ": due " + money(due) + " | paid " + money(paid) +
+    " | balance " + money(Math.max(0, due - paid)) +
+    (due === 0 ? '<br><span class="low">This fee has no amount yet. Set it in the Administrator tab.</span>' : "");
 }
 
-function savePay() {
+function infoPay() {
+  const s = byId($("payPick").value), ps = payStage();
+  if (!s) {
+    $("payInfo").innerHTML = "Choose a student.";
+    $("payHist").innerHTML = '<tr><td colspan="7">Choose a student.</td></tr>';
+    updateFeeInfo();
+    return;
+  }
+  const rows = requiredFees(s).map(r =>
+    "<tr><td>" + esc(feeLabel(r.key, r.level)) + "</td><td>" + money(r.due) + "</td><td>" + money(r.paid) + "</td><td>" +
+    money(r.balance) + "</td><td class=\"" + (r.ok ? "ok" : "low") + "\">" +
+    (r.due === 0 ? "Fee not set" : r.ok ? "Paid" : r.paid > 0 ? "Part paid" : "Not paid") + "</td></tr>").join("");
+  $("payInfo").innerHTML = studentLine(s) + "<br>Payment step: <b>" + esc(stat(s, ps.id)) + "</b>" +
+    (s.level ? "" : '<br><span class="low">Set this student\'s level so the school fees can be worked out.</span>') +
+    "<table><thead><tr><th>Required fee</th><th>Due</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  const pays = s.payments || [];
+  $("payHist").innerHTML = pays.length === 0 ? '<tr><td colspan="7">No payments yet.</td></tr>' : pays.map(p =>
+    "<tr><td>" + esc(p.date) + "</td><td>" + esc(feeLabel(p.type, p.level)) + "</td><td>" + money(p.amount) + "</td><td>" +
+    esc(p.receipt) + "</td><td>" + esc(p.status || "Verified") + (p.note ? " (" + esc(p.note) + ")" : "") + "</td><td>" +
+    esc(p.officer || "-") + "</td><td><button onclick=\"removePayment('" + s.id + "','" + p.id + "')\">Remove</button></td></tr>").join("");
+  updateFeeInfo();
+}
+
+function addPayment() {
   const s = picked("payPick"); if (!s) return;
-  const due = num("payDue"), paid = num("payPaid");
-  const receipt = $("payReceipt").value.trim();
-  if (due <= 0) { alert("Enter the amount due."); return; }
-  if (paid > 0 && !receipt) { alert("Enter the receipt / RRR number."); return; }
-  const cleared = paid >= due && receipt;
-  setStage(s, payStage().id, {
-    due, paid, receipt, payDate: $("payDate").value, officer: $("payOfficer").value.trim(),
-    status: cleared ? "Cleared" : "Pending",
-    remarks: cleared ? "Paid " + money(paid) : "Balance " + money(due - paid)
-  });
+  const type = $("payType").value;
+  if (!type) { alert("Choose the fee being paid."); return; }
+  const level = type === "school" ? $("payLevel").value : "";
+  const amount = num("payPaid"), receipt = $("payReceipt").value.trim();
+  if (amount <= 0) { alert("Enter the amount paid."); return; }
+  if (!receipt) { alert("Enter the receipt / RRR number."); return; }
+  if (students.some(x => (x.payments || []).some(p => p.receipt.toLowerCase() === receipt.toLowerCase()))) {
+    alert("That receipt number has already been used."); return;
+  }
+  s.payments = s.payments || [];
+  s.payments.push({ id: newId(), type, level, amount, receipt, date: $("payDate").value || today(),
+    officer: $("payOfficer").value.trim(), status: "Verified" });
+  refreshPay(s);
+  $("payPaid").value = ""; $("payReceipt").value = "";
+  save(); render();
+}
+
+function removePayment(sid, pid) {
+  const s = byId(sid); if (!s) return;
+  if (!confirm("Remove this payment?")) return;
+  s.payments = s.payments.filter(p => p.id !== pid);
+  if (s.payments.length === 0) {
+    setStage(s, payStage().id, { status: "Pending", remarks: "No payments" });
+  } else {
+    refreshPay(s);
+  }
+  save(); render();
+}
+
+function renderPayQueue() {
+  const rows = [];
+  students.forEach(s => (s.payments || []).forEach(p => { if (p.status === "Awaiting") rows.push({ s, p }); }));
+  $("payQueue").innerHTML = rows.length === 0 ? '<tr><td colspan="7">Nothing waiting.</td></tr>' : rows.map(r =>
+    "<tr><td>" + esc(r.s.name) + "</td><td>" + esc(r.s.matric) + "</td><td>" + esc(feeLabel(r.p.type, r.p.level)) + "</td><td>" +
+    money(r.p.amount) + "</td><td>" + esc(r.p.receipt) + "</td><td>" + esc(r.p.date) + "</td><td>" +
+    "<button onclick=\"verifyPayment('" + r.s.id + "','" + r.p.id + "',true)\">Verify</button> " +
+    "<button onclick=\"verifyPayment('" + r.s.id + "','" + r.p.id + "',false)\">Reject</button></td></tr>").join("");
+}
+
+function verifyPayment(sid, pid, ok) {
+  const s = byId(sid); if (!s) return;
+  const p = s.payments.find(x => x.id === pid); if (!p) return;
+  const officer = $("payOfficer").value.trim() || "Bursary";
+  if (ok) {
+    p.status = "Verified"; p.officer = officer; delete p.note;
+  } else {
+    const reason = prompt("Reason for rejecting this payment:");
+    if (!reason || !reason.trim()) return;
+    p.status = "Rejected"; p.officer = officer; p.note = reason.trim();
+  }
+  refreshPay(s);
   save(); render();
 }
 
@@ -454,6 +828,202 @@ function certHtml(s) {
     '<p class="dev">Developed by ' + esc(DEVELOPER) + "</p></div>";
 }
 
+/* ---------- Student portal (students use this from home) ---------- */
+function me() { return session && session.role === "student" ? byId(session.id) : null; }
+
+function updateMeFeeInfo() {
+  const s = me(), key = $("mePayType").value;
+  $("meLevelBox").style.display = key === "school" ? "inline-block" : "none";
+  if (!s || !key) { $("meFeeInfo").innerHTML = "Choose the fee you paid."; return; }
+  const level = key === "school" ? $("mePayLevel").value : "";
+  const due = feeDue(key, level), paid = paidOf(s, key, level), wait = paysOf(s, key, level, "Awaiting");
+  $("meFeeInfo").innerHTML = feeLabel(key, level) + ": due " + money(due) + " | verified " + money(paid) +
+    " | awaiting verification " + money(wait) +
+    (due === 0 ? '<br><span class="low">The school has not set this fee yet.</span>' : "");
+}
+
+function trackTable(s) {
+  const rows = stages.map((st, i) => {
+    const r = rec(s, st.id), status = stat(s, st.id);
+    return "<tr><td>" + (i + 1) + "</td><td>" + esc(iconOf(st)) + " " + esc(st.name) + "<br><small>" + esc(st.office) + "</small></td><td class=\"" +
+      (status === "Cleared" ? "ok" : status === "Rejected" ? "low" : "") + "\">" + esc(status) + "</td><td>" +
+      esc(r.officer || "-") + "</td><td>" + esc(r.date || "-") + "</td><td>" + esc(r.remarks || "") + "</td></tr>";
+  }).join("");
+  return "<table><thead><tr><th>No.</th><th>Step</th><th>Status</th><th>Officer</th><th>Date</th><th>Remarks</th></tr></thead><tbody>" + rows + "</tbody></table>";
+}
+
+function renderPortal() {
+  const s = me();
+  if (!s) { logout(); return; }
+  const done = clearedCount(s), pct = stages.length ? Math.round(done * 100 / stages.length) : 0;
+  $("meInfo").innerHTML = studentLine(s) + "<br>Clearance: <b>" + esc(overall(s)) + "</b> (" + done + " of " + stages.length + " steps)" +
+    '<div class="bar"><div style="width:' + pct + '%"></div></div>';
+  const rows = requiredFees(s).map(r =>
+    "<tr><td>" + esc(feeLabel(r.key, r.level)) + "</td><td>" + money(r.due) + "</td><td>" + money(r.paid) + "</td><td>" +
+    money(r.awaiting) + "</td><td>" + money(r.balance) + "</td><td class=\"" + (r.ok ? "ok" : "low") + "\">" +
+    (r.due === 0 ? "Fee not set" : r.ok ? "Paid" : r.awaiting > 0 ? "Awaiting verification" : r.paid > 0 ? "Part paid" : "Not paid") + "</td></tr>").join("");
+  $("meFees").innerHTML = "<table><thead><tr><th>Fee</th><th>Due</th><th>Verified</th><th>Awaiting</th><th>Balance</th><th>Status</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+    (s.level ? "" : '<p class="low">Your level is missing, so your school fees cannot be worked out. Ask the administrator to set it.</p>');
+  const pays = s.payments || [];
+  $("mePayHist").innerHTML = pays.length === 0 ? '<tr><td colspan="6">No payments yet.</td></tr>' : pays.map(p =>
+    "<tr><td>" + esc(p.date) + "</td><td>" + esc(feeLabel(p.type, p.level)) + "</td><td>" + money(p.amount) + "</td><td>" + esc(p.receipt) +
+    "</td><td>" + esc(p.status || "Verified") + (p.note ? " (" + esc(p.note) + ")" : "") + "</td><td>" +
+    (p.status === "Awaiting" ? "<button onclick=\"cancelMyPayment('" + p.id + "')\">Cancel</button>" : "") + "</td></tr>").join("");
+  $("meTrack").innerHTML = trackTable(s) +
+    (isFull(s) ? '<button onclick="window.print()">🖨️ Print clearance certificate</button>'
+               : "<p>Your certificate appears here once every step is cleared.</p>");
+  $("meCert").innerHTML = isFull(s) ? certHtml(s) : "";
+  updateMeFeeInfo();
+}
+
+function submitPayment() {
+  const s = me(); if (!s) return;
+  const type = $("mePayType").value;
+  if (!type) { alert("Choose the fee you paid."); return; }
+  const level = type === "school" ? $("mePayLevel").value : "";
+  const amount = num("mePaid"), receipt = $("meReceipt").value.trim();
+  if (amount <= 0) { alert("Enter the amount you paid."); return; }
+  if (!receipt) { alert("Enter your receipt / RRR number."); return; }
+  if (students.some(x => (x.payments || []).some(p => p.receipt.toLowerCase() === receipt.toLowerCase()))) {
+    alert("That receipt number has already been used."); return;
+  }
+  s.payments = s.payments || [];
+  s.payments.push({ id: newId(), type, level, amount, receipt, date: $("meDate").value || today(), officer: "", status: "Awaiting" });
+  $("mePaid").value = ""; $("meReceipt").value = ""; $("meDate").value = "";
+  save(); renderPortal();
+  alert("Payment submitted. The bursary will verify it.");
+}
+
+function cancelMyPayment(pid) {
+  const s = me(); if (!s) return;
+  s.payments = s.payments.filter(p => !(p.id === pid && p.status === "Awaiting"));
+  save(); renderPortal();
+}
+
+/* ---------- Login ---------- */
+function showScreen(name) {
+  ["setup", "login", "register", "app"].forEach(id => { $(id).style.display = id === name ? "block" : "none"; });
+  updateWho();
+  if (name === "login") fillLoginRoles();
+}
+
+function updateWho() {
+  let label = "";
+  if (session) {
+    if (session.role === "student") { const s = byId(session.id); label = s ? s.name : "Student"; }
+    else if (session.role === "staff") { const st = stages.find(x => x.id === session.id); label = st ? st.name + " office" : "Staff"; }
+    else label = "Administrator";
+  }
+  $("who").innerHTML = session ? esc(label) + '<br><button onclick="logout()">Logout</button>' : "";
+}
+
+function fillLoginRoles() {
+  const sel = $("loginRole"), cur = sel.value;
+  sel.innerHTML = '<option value="student">🧑‍🎓 Student</option>' +
+    stages.map(st => '<option value="stage:' + esc(st.id) + '">' + esc(iconOf(st) + " " + st.name + " office") + "</option>").join("") +
+    '<option value="admin">⚙️ Administrator</option>';
+  sel.value = cur && Array.prototype.some.call(sel.options, o => o.value === cur) ? cur : "student";
+  toggleLoginFields();
+}
+
+function toggleLoginFields() {
+  $("loginMatricBox").style.display = $("loginRole").value === "student" ? "block" : "none";
+}
+
+function startSession(s) {
+  session = s;
+  try { sessionStorage.setItem("cl_session", JSON.stringify(s)); } catch (e) { /* ignore */ }
+  fails = 0;
+  enterApp();
+}
+
+function readSession() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem("cl_session"));
+    if (!s) return null;
+    if (s.role === "student" && byId(s.id)) return s;
+    if (s.role === "staff" && stages.some(x => x.id === s.id)) return s;
+    if (s.role === "admin") return s;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
+function enterApp() {
+  const tabs = allowedTabs();
+  if (!tabs.length) { logout(); return; }
+  currentTab = tabs[0];
+  showScreen("app");
+  render();
+  fillFeeInputs();
+  showTab(currentTab);
+}
+
+function logout() {
+  session = null;
+  try { sessionStorage.removeItem("cl_session"); } catch (e) { /* ignore */ }
+  $("loginPass").value = "";
+  showScreen("login");
+}
+
+function failLogin(msg) {
+  fails++;
+  if (fails >= 5) { lockUntil = Date.now() + 30000; fails = 0; alert("Too many wrong attempts. Wait 30 seconds and try again."); return; }
+  alert(msg);
+}
+
+function doLogin() {
+  if (Date.now() < lockUntil) { alert("Too many wrong attempts. Wait a little and try again."); return; }
+  const role = $("loginRole").value, pw = $("loginPass").value;
+  if (role === "student") {
+    const matric = $("loginMatric").value.trim().toLowerCase();
+    const s = students.find(x => x.matric.toLowerCase() === matric);
+    if (s && !s.pw) { alert("No password has been set for this account. Ask the administrator, or register again."); return; }
+    if (!s || s.pw !== hashPw("student:" + matric, pw)) { failLogin("Wrong matric number or password."); return; }
+    startSession({ role: "student", id: s.id });
+  } else if (role === "admin") {
+    if (settings.auth.admin !== hashPw("admin", pw)) { failLogin("Wrong password."); return; }
+    startSession({ role: "admin" });
+  } else {
+    const id = role.slice(6), h = settings.auth.sections[id];
+    if (!h) { alert("No password has been set for this office yet. Ask the administrator."); return; }
+    if (h !== hashPw("section:" + id, pw)) { failLogin("Wrong password."); return; }
+    startSession({ role: "staff", id });
+  }
+  $("loginPass").value = "";
+}
+
+function createAdmin() {
+  const p = $("setupPass").value, p2 = $("setupPass2").value;
+  if (p.length < 6) { alert("The password must be at least 6 characters."); return; }
+  if (p !== p2) { alert("The two passwords do not match."); return; }
+  settings.auth.admin = hashPw("admin", p);
+  save();
+  $("setupPass").value = ""; $("setupPass2").value = "";
+  startSession({ role: "admin" });
+}
+
+function showRegister() { showScreen("register"); }
+
+function selfRegister() {
+  const g = id => $(id).value.trim();
+  const v = { name: g("rName"), matric: g("rMatric"), dept: g("rDept"), faculty: g("rFaculty"), level: g("rLevel"),
+    session: g("rSession"), isNew: g("rIsNew"), hostel: g("rHostel"), phone: g("rPhone"), email: g("rEmail") };
+  const p = $("rPass").value, p2 = $("rPass2").value;
+  if (!v.name || !v.matric) { alert("Enter at least your name and matric number."); return; }
+  if (!v.level) { alert("Choose your level."); return; }
+  if (students.some(s => s.matric.toLowerCase() === v.matric.toLowerCase())) {
+    alert("This matric number is already registered. Go back and log in."); return;
+  }
+  if (p.length < 6) { alert("The password must be at least 6 characters."); return; }
+  if (p !== p2) { alert("The two passwords do not match."); return; }
+  v.id = newId(); v.date = today(); v.cl = {}; v.payments = [];
+  v.pw = hashPw("student:" + v.matric.toLowerCase(), p);
+  students.unshift(v);
+  save();
+  ["rName", "rMatric", "rDept", "rFaculty", "rLevel", "rSession", "rIsNew", "rHostel", "rPhone", "rEmail", "rPass", "rPass2"].forEach(id => { $(id).value = ""; });
+  startSession({ role: "student", id: v.id });
+}
+
 /* ---------- Administrator ---------- */
 function addStage() {
   const name = $("stName").value.trim(), office = $("stOffice").value.trim();
@@ -484,6 +1054,7 @@ function renameStage(i) {
 function removeStage(i) {
   if (stages[i].payment) return;
   if (confirm("Remove the step " + stages[i].name + "?")) {
+    delete settings.auth.sections[stages[i].id];
     stages.splice(i, 1);
     refreshSerials(); save(); render();
   }
@@ -493,10 +1064,46 @@ function refreshSerials() {
   students.forEach(s => { if (!isFull(s)) { s.serial = null; s.clearedDate = null; } });
 }
 
-function saveSettings() {
-  settings.fee = num("defFee");
+function changeAdminPassword() {
+  const p = $("adminNew").value, p2 = $("adminNew2").value;
+  if (p.length < 6) { alert("The password must be at least 6 characters."); return; }
+  if (p !== p2) { alert("The two passwords do not match."); return; }
+  settings.auth.admin = hashPw("admin", p);
   save();
-  alert("Saved. New payments will start with this clearance fee.");
+  $("adminNew").value = ""; $("adminNew2").value = "";
+  alert("Administrator password changed.");
+}
+
+function renderSectionPasswords() {
+  $("secPwList").innerHTML = stages.map((st, i) =>
+    "<tr><td>" + esc(iconOf(st)) + " " + esc(st.name) + "</td><td>" + (settings.auth.sections[st.id] ? "Set" : "Not set") +
+    "</td><td><input type=\"password\" id=\"secpw" + i + "\" placeholder=\"New password\"> " +
+    "<button onclick=\"setSectionPassword(" + i + ")\">Save</button></td></tr>").join("");
+}
+
+function setSectionPassword(i) {
+  const pw = $("secpw" + i).value;
+  if (pw.length < 6) { alert("The password must be at least 6 characters."); return; }
+  settings.auth.sections[stages[i].id] = hashPw("section:" + stages[i].id, pw);
+  save(); render();
+  alert("Password saved for " + stages[i].name + ".");
+}
+
+function fillFeeInputs() {
+  const f = settings.fees;
+  $("feeAcceptance").value = f.acceptance || "";
+  $("feeHostel").value = f.hostel || "";
+  LEVELS.forEach(l => { $("feeL" + l).value = f.school[l] || ""; });
+}
+
+function saveFees() {
+  const f = settings.fees;
+  f.acceptance = num("feeAcceptance");
+  f.hostel = num("feeHostel");
+  LEVELS.forEach(l => { f.school[l] = num("feeL" + l); });
+  students.forEach(refreshPay);
+  save(); render();
+  alert("Fee schedule saved.");
 }
 
 function exportData() {
@@ -516,11 +1123,14 @@ function importData(input) {
       if (!Array.isArray(d.students) || !Array.isArray(d.stages) || !d.stages.length) throw new Error("bad file");
       if (!confirm("This replaces all current data. Continue?")) return;
       students = d.students; stages = d.stages;
-      settings = d.settings && typeof d.settings === "object" ? d.settings : { fee: 0, counter: 0 };
+      settings = d.settings && typeof d.settings === "object" ? d.settings : { counter: 0 };
+      ensureFees();
+      ensureAuth();
+      if (!settings.auth.admin && session) settings.auth.admin = "";
       fixStages();
-      students.forEach(s => { if (!s.id) s.id = newId(); if (!s.cl) s.cl = {}; });
+      students.forEach(s => { if (!s.id) s.id = newId(); if (!s.cl) s.cl = {}; if (!s.payments) s.payments = []; });
       save(); render();
-      $("defFee").value = settings.fee || "";
+      fillFeeInputs();
     } catch (e) { alert("That is not a valid backup file."); }
     input.value = "";
   };
@@ -531,8 +1141,10 @@ function clearAll() {
   if (confirm("Delete ALL students and clearance records? This cannot be undone.")) {
     students = [];
     defaults();
-    save(); clearForm(); render();
-    $("defFee").value = "";
+    save(); clearForm();
+    session = null;
+    try { sessionStorage.removeItem("cl_session"); } catch (e) { /* ignore */ }
+    showScreen("setup");
   }
 }
 
@@ -548,6 +1160,8 @@ function fillPicks() {
 
 function render() {
   renderNav();
+  if (!session) return;
+  if (session.role === "student") { renderPortal(); return; }
   const q = $("search").value.trim().toLowerCase();
   const rows = students.filter(s => !q || s.name.toLowerCase().includes(q) || s.matric.toLowerCase().includes(q));
   $("studentList").innerHTML = rows.length === 0 ? '<tr><td colspan="6">No students.</td></tr>' : rows.map(s =>
@@ -555,14 +1169,15 @@ function render() {
     clearedCount(s) + "/" + stages.length + "</td><td>" + esc(overall(s)) + "</td><td>" +
     "<button onclick=\"trackStudent('" + s.id + "')\">Track</button> " +
     "<button onclick=\"editStudent('" + s.id + "')\">Edit</button> " +
+    "<button onclick=\"setStudentPassword('" + s.id + "')\">Password</button> " +
     "<button onclick=\"removeStudent('" + s.id + "')\">Remove</button></td></tr>").join("");
 
   const ps = payStage();
-  $("payList").innerHTML = students.length === 0 ? '<tr><td colspan="7">No students.</td></tr>' : students.map(s => {
-    const r = rec(s, ps.id);
-    return "<tr><td>" + esc(s.name) + "</td><td>" + esc(s.matric) + "</td><td>" + (r.due != null ? money(r.due) : "-") +
-      "</td><td>" + money(r.paid) + "</td><td>" + (r.due != null ? money(r.due - (r.paid || 0)) : "-") +
-      "</td><td>" + esc(r.receipt || "-") + "</td><td>" + esc(stat(s, ps.id)) + "</td></tr>";
+  $("payList").innerHTML = students.length === 0 ? '<tr><td colspan="6">No students.</td></tr>' : students.map(s => {
+    const req = requiredFees(s);
+    const due = req.reduce((x, r) => x + r.due, 0), paid = req.reduce((x, r) => x + r.paid, 0);
+    return "<tr><td>" + esc(s.name) + "</td><td>" + esc(s.matric) + "</td><td>" + money(due) + "</td><td>" + money(paid) +
+      "</td><td>" + money(req.reduce((x, r) => x + r.balance, 0)) + "</td><td>" + esc(stat(s, ps.id)) + "</td></tr>";
   }).join("");
 
   $("stageList").innerHTML = stages.map((st, i) =>
@@ -577,6 +1192,8 @@ function render() {
   renderOfficeQueue();
   loadTrack();
   renderReport();
+  renderPayQueue();
+  renderSectionPasswords();
 }
 
 function renderReport() {
@@ -584,7 +1201,7 @@ function renderReport() {
   const notStarted = students.filter(s => overall(s) === "Not started").length;
   const rejected = students.filter(s => overall(s).indexOf("Rejected") === 0).length;
   const ps = payStage();
-  const paid = students.reduce((a, s) => a + (rec(s, ps.id).paid || 0), 0);
+  const paid = students.reduce((a, s) => a + (s.payments || []).reduce((x, p) => x + p.amount, 0), 0);
   const perStage = stages.map(st => "<li>" + esc(st.name) + ": " +
     students.filter(s => stat(s, st.id) === "Cleared").length + " cleared, " +
     students.filter(s => stat(s, st.id) !== "Cleared").length + " not cleared</li>").join("");
@@ -597,8 +1214,10 @@ function renderReport() {
 }
 
 load();
-render();
-$("defFee").value = settings.fee || "";
+session = readSession();
+if (!settings.auth.admin) showScreen("setup");
+else if (session) enterApp();
+else showScreen("login");
 </script>
 </body>
 </html>
